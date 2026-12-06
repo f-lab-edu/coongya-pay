@@ -54,6 +54,7 @@ class UserTransferPinVerifierTest {
         Assertions.assertThatThrownBy(() -> {
                     userTransferPinVerifier.verify(1L, "111111");
                 }).isInstanceOf(BusinessException.class)
+                .hasMessage("송금 비밀번호를 확인해주세요. (1/5회 오류)")
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_TRANSFER_PIN);
 
         ArgumentCaptor<UserTransferPin> userTransferPinArgumentCaptor = ArgumentCaptor.forClass(UserTransferPin.class);

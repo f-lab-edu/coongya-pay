@@ -127,9 +127,8 @@ public class ChargeService {
     }
 
     private void cacheFailure(Long userId, String idempotencyKey, Long leaseToken, BusinessException e) {
-        ErrorCode errorCode = e.getErrorCode();
-        String body = serialize(ErrorResponse.of(errorCode));
-        idempotencyService.complete(userId, ENDPOINT, idempotencyKey, errorCode.getHttpStatus().value(), body, leaseToken);
+        String body = serialize(ErrorResponse.from(e));
+        idempotencyService.complete(userId, ENDPOINT, idempotencyKey, e.getErrorCode().getHttpStatus().value(), body, leaseToken);
     }
 
     private String serialize(ErrorResponse response) {
