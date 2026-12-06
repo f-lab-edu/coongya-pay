@@ -210,28 +210,32 @@ class TransferConcurrencyIntegrationTest {
 
     private List<String> runConcurrently(List<Callable<String>> tasks) throws Exception {
         int threads = Math.min(tasks.size(), 8);
-        ExecutorService executor = Executors.newFixedThreadPool(threads);
         CountDownLatch ready = new CountDownLatch(threads);
         CountDownLatch start = new CountDownLatch(1);
-        try {
-            List<Future<String>> futures = new ArrayList<>();
-            for (Callable<String> task : tasks) {
-                futures.add(executor.submit(() -> {
-                    ready.countDown();
-                    start.await();
-                    return task.call();
-                }));
-            }
-            ready.await(10, TimeUnit.SECONDS);
-            start.countDown();
+        // close()가 작업 종료까지 기다리므로 @AfterEach 정리가 남은 작업의 DB 쓰기와 겹치지 않는다.
+        try (ExecutorService executor = Executors.newFixedThreadPool(threads)) {
+            try {
+                List<Future<String>> futures = new ArrayList<>();
+                for (Callable<String> task : tasks) {
+                    futures.add(executor.submit(() -> {
+                        ready.countDown();
+                        start.await();
+                        return task.call();
+                    }));
+                }
+                Assertions.assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+                start.countDown();
 
-            List<String> outcomes = new ArrayList<>();
-            for (Future<String> future : futures) {
-                outcomes.add(future.get(30, TimeUnit.SECONDS));
+                List<String> outcomes = new ArrayList<>();
+                for (Future<String> future : futures) {
+                    outcomes.add(future.get(30, TimeUnit.SECONDS));
+                }
+                return outcomes;
+            } finally {
+                // 실패 경로에서 start.await()에 묶인 작업을 풀지 않으면 close()가 끝나지 않는다.
+                start.countDown();
+                executor.shutdownNow();
             }
-            return outcomes;
-        } finally {
-            executor.shutdownNow();
         }
     }
 
