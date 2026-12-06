@@ -11,6 +11,7 @@ import com.flab.coongyapay.transaction.enums.TransactionEntryType;
 import com.flab.coongyapay.transaction.repository.TransactionEntryRepository;
 import com.flab.coongyapay.transaction.repository.TransactionRepository;
 import com.flab.coongyapay.transfer.TransferTestFixture;
+import com.flab.coongyapay.transfer.controller.dto.ReceiverLookupRequest;
 import com.flab.coongyapay.transfer.controller.dto.TransferRequest;
 import com.flab.coongyapay.user.domain.User;
 import com.flab.coongyapay.wallet.domain.Wallet;
@@ -50,6 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class TransferControllerIntegrationTest {
 
     private static final String TRANSFERS = "/api/v1/transfers";
+    private static final String LOOKUP = "/api/v1/transfers/receivers/lookup";
 
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -356,12 +358,62 @@ class TransferControllerIntegrationTest {
                 .andExpect(status().isCreated());
     }
 
+    // ===== 수취인 확인 =====
+
+    @Test
+    void 수취인_확인은_마스킹된_이름만_돌려준다() throws Exception {
+        lookup(sender, receiver.getEmail())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.receiverName").value("샐*박"))
+                .andExpect(jsonPath("$.userId").doesNotExist());
+    }
+
+    @Test
+    void 본인_이메일을_확인하면_400_SAME_ACCOUNT_TRANSFER() throws Exception {
+        lookup(sender, sender.getEmail())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SAME_ACCOUNT_TRANSFER"));
+    }
+
+    @Test
+    void 없거나_탈퇴한_이메일을_확인하면_404_RECEIVER_NOT_FOUND() throws Exception {
+        lookup(sender, "nobody-" + UUID.randomUUID() + "@coongya.com")
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("RECEIVER_NOT_FOUND"));
+
+        softDelete(receiver);
+        lookup(sender, receiver.getEmail())
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 이메일_형식이_아니면_400_INVALID_EMAIL_FORMAT() throws Exception {
+        lookup(sender, "not-an-email")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_EMAIL_FORMAT"));
+    }
+
+    @Test
+    void 미인증_수취인_확인은_401() throws Exception {
+        mockMvc.perform(post(LOOKUP)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json(new ReceiverLookupRequest(receiver.getEmail()))))
+                .andExpect(status().isUnauthorized());
+    }
+
     private ResultActions transfer(User user, String key, TransferRequest request) throws Exception {
         return mockMvc.perform(post(TRANSFERS)
                 .with(user(fixture.principal(user)))
                 .header("Idempotency-Key", key)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(request)));
+    }
+
+    private ResultActions lookup(User user, String email) throws Exception {
+        return mockMvc.perform(post(LOOKUP)
+                .with(user(fixture.principal(user)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json(new ReceiverLookupRequest(email))));
     }
 
     private void recordTodayTransfer(User user, long amount) {

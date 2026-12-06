@@ -2,6 +2,7 @@ package com.flab.coongyapay.transfer.service;
 
 import com.flab.coongyapay.common.exception.BusinessException;
 import com.flab.coongyapay.common.exception.ErrorCode;
+import com.flab.coongyapay.common.util.NameMasker;
 import com.flab.coongyapay.common.util.RequestHashUtil;
 import com.flab.coongyapay.fds.FdsClient;
 import com.flab.coongyapay.fds.FdsContext;
@@ -10,6 +11,7 @@ import com.flab.coongyapay.idempotency.service.ClaimResult;
 import com.flab.coongyapay.idempotency.service.IdempotencyService;
 import com.flab.coongyapay.transaction.domain.Transaction;
 import com.flab.coongyapay.transaction.repository.TransactionRepository;
+import com.flab.coongyapay.transfer.controller.dto.ReceiverLookupResponse;
 import com.flab.coongyapay.transfer.controller.dto.TransferRequest;
 import com.flab.coongyapay.transfer.controller.dto.TransferResponse;
 import com.flab.coongyapay.user.domain.User;
@@ -64,6 +66,11 @@ public class TransferService {
             releaseQuietly(sender.getId(), idempotencyKey, claimed.getLeaseToken(), e);
             throw translate(e);
         }
+    }
+
+    public ReceiverLookupResponse lookupReceiver(Long senderUserId, String email) {
+        Receiver receiver = resolveReceiver(senderUserId, normalizeEmail(email));
+        return new ReceiverLookupResponse(NameMasker.mask(receiver.user().getName()));
     }
 
     private TransferResponse execute(User sender, String idempotencyKey, String receiverEmail, TransferRequest request, Long leaseToken) {
