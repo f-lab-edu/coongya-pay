@@ -33,6 +33,19 @@ public class TransactionRepository {
         return transactionAssembler.toDomain(transactionDto);
     }
 
+    /**
+     * 송금 거래 저장. completed_at·created_at 등 DB가 채운 값을 포함해 다시 조회한 결과를 반환한다.
+     */
+    public Transaction saveCompletedTransfer(Transaction transfer) {
+        TransactionDto transactionDto = transactionAssembler.toDto(transfer);
+        transactionMapper.insertCompletedTransfer(transactionDto);
+        return transactionMapper.findById(transactionDto.getId()).map(transactionAssembler::toDomain).orElseThrow();
+    }
+
+    public BigDecimal sumTodayTransferAmountByWalletId(Long walletId) {
+        return transactionMapper.sumTodayTransferAmountByWalletId(walletId);
+    }
+
     public BigDecimal sumInFlightChargeByWalletId(Long walletId) {
         return transactionMapper.sumInFlightChargeByWalletId(walletId);
     }
