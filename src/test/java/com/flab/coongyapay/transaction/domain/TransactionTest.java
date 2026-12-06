@@ -60,4 +60,52 @@ class TransactionTest {
         }).isInstanceOf(BusinessException.class)
                 .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REMARK_LENGTH);
     }
+
+    @Test
+    void createTransfer_성공하면_COMPLETED_TRANSFER() {
+        Transaction transfer = Transaction.createTransfer(1L, BigDecimal.valueOf(2_000_000), "쿵야점심");
+
+        Assertions.assertThat(transfer.getStatus()).isSameAs(TransactionStatus.COMPLETED);
+        Assertions.assertThat(transfer.getTransactionType()).isSameAs(TransactionType.TRANSFER);
+        Assertions.assertThat(transfer.getWalletId()).isEqualTo(1L);
+        Assertions.assertThat(transfer.getAccountId()).isNull();
+        Assertions.assertThat(transfer.getAmount()).isEqualByComparingTo(BigDecimal.valueOf(2_000_000));
+    }
+
+    @Test
+    void createTransfer_금액_범위_밖이면_INVALID_TRANSFER_AMOUNT_던짐() {
+        Assertions.assertThatThrownBy(() -> Transaction.createTransfer(1L, BigDecimal.ZERO, "쿵야"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_TRANSFER_AMOUNT);
+        Assertions.assertThatThrownBy(() -> Transaction.createTransfer(1L, BigDecimal.valueOf(2_000_001), "쿵야"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_TRANSFER_AMOUNT);
+    }
+
+    @Test
+    void createTransfer_금액_소수점이면_INVALID_TRANSFER_AMOUNT_던짐() {
+        Assertions.assertThatThrownBy(() -> Transaction.createTransfer(1L, new BigDecimal("100.5"), "쿵야"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_TRANSFER_AMOUNT);
+    }
+
+    @Test
+    void createTransfer_적요_8자면_INVALID_REMARK_LENGTH_던짐() {
+        Assertions.assertThatThrownBy(() -> Transaction.createTransfer(1L, BigDecimal.ONE, "가나다라마바사아"))
+                .isInstanceOf(BusinessException.class)
+                .extracting("errorCode").isEqualTo(ErrorCode.INVALID_REMARK_LENGTH);
+    }
+
+    @Test
+    void isWithinDailyTransferLimit_오늘_합계와_금액이_1천만원_이하면_허용() {
+        Assertions.assertThat(Transaction.isWithinDailyTransferLimit(BigDecimal.valueOf(8_000_000), BigDecimal.valueOf(2_000_000))).isTrue();
+        Assertions.assertThat(Transaction.isWithinDailyTransferLimit(BigDecimal.valueOf(8_000_001), BigDecimal.valueOf(2_000_000))).isFalse();
+    }
+
+    @Test
+    void resolveRemark_미입력이면_이름_앞_7자를_쓴다() {
+        Assertions.assertThat(Transaction.resolveRemark(null, "가나다라마바사아자")).isEqualTo("가나다라마바사");
+        Assertions.assertThat(Transaction.resolveRemark(" ", "김쿵야")).isEqualTo("김쿵야");
+        Assertions.assertThat(Transaction.resolveRemark("점심", "김쿵야")).isEqualTo("점심");
+    }
 }

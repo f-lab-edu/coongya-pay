@@ -41,6 +41,12 @@ public class TransactionEntry {
                 amount, balanceAfter, walletSequence, null);
     }
 
+    public static TransactionEntry debit(Long transactionId, Long walletId, BigDecimal amount,
+                                         BigDecimal balanceAfter, long walletSequence) {
+        return new TransactionEntry(null, transactionId, walletId, TransactionEntryType.DEBIT,
+                amount, balanceAfter, walletSequence, null);
+    }
+
     public static TransactionEntry from(Long id, Long transactionId, Long walletId, TransactionEntryType entryType,
                                         BigDecimal amount, BigDecimal balanceAfter, long walletSequence, LocalDateTime createdAt) {
         return new TransactionEntry(id, transactionId, walletId, entryType, amount, balanceAfter, walletSequence, createdAt);

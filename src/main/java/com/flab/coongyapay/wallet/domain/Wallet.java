@@ -29,6 +29,19 @@ public class Wallet {
     }
 
     public boolean isChargeableWithin(BigDecimal inFlight, BigDecimal amount) {
+        return isWithinBalanceLimit(inFlight, amount);
+    }
+
+    // 송금 수취도 보유 금액을 늘리므로 충전과 같은 보유 한도를 적용한다.
+    public boolean isReceivableWithin(BigDecimal inFlightCharge, BigDecimal amount) {
+        return isWithinBalanceLimit(inFlightCharge, amount);
+    }
+
+    public boolean hasEnoughBalance(BigDecimal amount) {
+        return balance.compareTo(amount) >= 0;
+    }
+
+    private boolean isWithinBalanceLimit(BigDecimal inFlight, BigDecimal amount) {
         return balance.add(inFlight).add(amount).compareTo(MAXIMUM_BALANCE_LIMIT) <= 0;
     }
 }
