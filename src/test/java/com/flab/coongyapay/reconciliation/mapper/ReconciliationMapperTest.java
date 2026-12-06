@@ -71,6 +71,47 @@ class ReconciliationMapperTest {
         Assertions.assertThat(reconciliationMapper.countBalanceMismatches(10) - before).isEqualTo(1);
     }
 
+    @Test
+    void countCompletedTransfersWithoutBalancedEntries_DEBIT_CREDIT_쌍이_맞아야_정상() {
+        int before = reconciliationMapper.countCompletedTransfersWithoutBalancedEntries(null);
+        long senderWalletId = uniqueUserId();
+        long receiverWalletId = senderWalletId + 1;
+        BigDecimal amount = BigDecimal.valueOf(5_000);
+
+        TransactionDto transfer = new TransactionDto(null, senderWalletId, null, TransactionType.TRANSFER.name(), null,
+                amount, TransactionStatus.COMPLETED.name(), "쿵야", null, null, null);
+        transactionMapper.insertCompletedTransfer(transfer);
+
+        // 원장 없음 → 위반
+        Assertions.assertThat(reconciliationMapper.countCompletedTransfersWithoutBalancedEntries(null) - before).isEqualTo(1);
+
+        // DEBIT만 있음 → 여전히 위반
+        transactionEntryMapper.insert(new TransactionEntryDto(null, transfer.getId(), senderWalletId,
+                TransactionEntryType.DEBIT.name(), amount, BigDecimal.ZERO, 1L, null));
+        Assertions.assertThat(reconciliationMapper.countCompletedTransfersWithoutBalancedEntries(null) - before).isEqualTo(1);
+
+        // 수취인 지갑 CREDIT 추가 → 해소
+        transactionEntryMapper.insert(new TransactionEntryDto(null, transfer.getId(), receiverWalletId,
+                TransactionEntryType.CREDIT.name(), amount, amount, 1L, null));
+        Assertions.assertThat(reconciliationMapper.countCompletedTransfersWithoutBalancedEntries(null) - before).isEqualTo(0);
+    }
+
+    @Test
+    void countCompletedTransfersWithoutBalancedEntries_원장_금액이_거래금액과_다르면_위반() {
+        int before = reconciliationMapper.countCompletedTransfersWithoutBalancedEntries(null);
+        long senderWalletId = uniqueUserId();
+
+        TransactionDto transfer = new TransactionDto(null, senderWalletId, null, TransactionType.TRANSFER.name(), null,
+                BigDecimal.valueOf(5_000), TransactionStatus.COMPLETED.name(), "쿵야", null, null, null);
+        transactionMapper.insertCompletedTransfer(transfer);
+        transactionEntryMapper.insert(new TransactionEntryDto(null, transfer.getId(), senderWalletId,
+                TransactionEntryType.DEBIT.name(), BigDecimal.valueOf(5_000), BigDecimal.ZERO, 1L, null));
+        transactionEntryMapper.insert(new TransactionEntryDto(null, transfer.getId(), senderWalletId + 1,
+                TransactionEntryType.CREDIT.name(), BigDecimal.valueOf(4_000), BigDecimal.valueOf(4_000), 1L, null));
+
+        Assertions.assertThat(reconciliationMapper.countCompletedTransfersWithoutBalancedEntries(null) - before).isEqualTo(1);
+    }
+
     private TransactionDto chargeDto(TransactionStatus status) {
         return new TransactionDto(null, 1L, 1L, TransactionType.CHARGE.name(), null,
                 BigDecimal.ONE, status.name(), "쿵야", null, null, null);

@@ -16,6 +16,8 @@ public interface ReconciliationMapper {
 
     int countCompletedChargesWithoutSingleCredit(@Param("minutes") Integer minutes);
 
+    int countCompletedTransfersWithoutBalancedEntries(@Param("minutes") Integer minutes);
+
     // 모니터링 지표
     int countNonTerminalOlderThanMinutes(@Param("minutes") int minutes);
 
