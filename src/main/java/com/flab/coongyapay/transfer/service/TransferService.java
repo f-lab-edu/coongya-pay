@@ -12,8 +12,10 @@ import com.flab.coongyapay.idempotency.service.IdempotencyService;
 import com.flab.coongyapay.transaction.domain.Transaction;
 import com.flab.coongyapay.transaction.repository.TransactionRepository;
 import com.flab.coongyapay.transfer.controller.dto.ReceiverLookupResponse;
+import com.flab.coongyapay.transfer.controller.dto.TransferDetailResponse;
 import com.flab.coongyapay.transfer.controller.dto.TransferRequest;
 import com.flab.coongyapay.transfer.controller.dto.TransferResponse;
+import com.flab.coongyapay.transfer.repository.TransferRepository;
 import com.flab.coongyapay.user.domain.User;
 import com.flab.coongyapay.user.repository.UserRepository;
 import com.flab.coongyapay.user.service.UserTransferPinVerifier;
@@ -24,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.TransactionTimedOutException;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
@@ -40,6 +43,7 @@ public class TransferService {
     private final UserRepository userRepository;
     private final WalletRepository walletRepository;
     private final TransactionRepository transactionRepository;
+    private final TransferRepository transferRepository;
     private final UserTransferPinVerifier userTransferPinVerifier;
     private final FdsClient fdsClient;
     private final TransferTransaction transferTransaction;
@@ -71,6 +75,13 @@ public class TransferService {
     public ReceiverLookupResponse lookupReceiver(Long senderUserId, String email) {
         Receiver receiver = resolveReceiver(senderUserId, normalizeEmail(email));
         return new ReceiverLookupResponse(NameMasker.mask(receiver.user().getName()));
+    }
+
+    @Transactional(readOnly = true)
+    public TransferDetailResponse getTransfer(Long userId, Long transferId) {
+        return transferRepository.findDetailByIdAndUserId(transferId, userId)
+                .map(detail -> TransferDetailResponse.of(detail, userId))
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRANSACTION_NOT_FOUND));
     }
 
     private TransferResponse execute(User sender, String idempotencyKey, String receiverEmail, TransferRequest request, Long leaseToken) {

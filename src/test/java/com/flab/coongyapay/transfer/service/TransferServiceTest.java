@@ -9,6 +9,7 @@ import com.flab.coongyapay.idempotency.service.IdempotencyService;
 import com.flab.coongyapay.transaction.repository.TransactionRepository;
 import com.flab.coongyapay.transfer.controller.dto.TransferRequest;
 import com.flab.coongyapay.transfer.controller.dto.TransferResponse;
+import com.flab.coongyapay.transfer.repository.TransferRepository;
 import com.flab.coongyapay.user.domain.User;
 import com.flab.coongyapay.user.repository.UserRepository;
 import com.flab.coongyapay.user.service.UserTransferPinVerifier;
@@ -52,6 +53,7 @@ class TransferServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private WalletRepository walletRepository;
     @Mock private TransactionRepository transactionRepository;
+    @Mock private TransferRepository transferRepository;
     @Mock private UserTransferPinVerifier userTransferPinVerifier;
     @Mock private FdsClient fdsClient;
     @Mock private TransferTransaction transferTransaction;

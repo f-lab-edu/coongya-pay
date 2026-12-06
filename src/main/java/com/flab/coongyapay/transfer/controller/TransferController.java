@@ -3,6 +3,7 @@ package com.flab.coongyapay.transfer.controller;
 import com.flab.coongyapay.auth.userdetails.CustomUserDetails;
 import com.flab.coongyapay.transfer.controller.dto.ReceiverLookupRequest;
 import com.flab.coongyapay.transfer.controller.dto.ReceiverLookupResponse;
+import com.flab.coongyapay.transfer.controller.dto.TransferDetailResponse;
 import com.flab.coongyapay.transfer.controller.dto.TransferRequest;
 import com.flab.coongyapay.transfer.service.TransferResult;
 import com.flab.coongyapay.transfer.service.TransferService;
@@ -43,6 +44,11 @@ public class TransferController {
 
         return ResponseEntity.created(location)
                 .body(result.getResponse());
+    }
+
+    @GetMapping("/api/v1/transfers/{transferId}")
+    public TransferDetailResponse getTransfer(@AuthenticationPrincipal CustomUserDetails userDetails, @PathVariable Long transferId) {
+        return transferService.getTransfer(userDetails.getUser().getId(), transferId);
     }
 
     @PostMapping("/api/v1/transfers/receivers/lookup")

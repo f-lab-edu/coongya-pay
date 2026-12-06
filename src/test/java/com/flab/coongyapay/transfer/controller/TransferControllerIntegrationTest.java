@@ -40,6 +40,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -358,6 +359,59 @@ class TransferControllerIntegrationTest {
                 .andExpect(status().isCreated());
     }
 
+    // ===== 송금 상세 조회 =====
+
+    @Test
+    void 지급인이_조회하면_SENT와_수취인_마스킹_이름() throws Exception {
+        Long transferId = completedTransfer();
+
+        mockMvc.perform(get(TRANSFERS + "/" + transferId).with(user(fixture.principal(sender))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.transferId").value(transferId))
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.direction").value("SENT"))
+                .andExpect(jsonPath("$.counterpartyName").value("샐*박"))
+                .andExpect(jsonPath("$.amount").value(10_000));
+    }
+
+    @Test
+    void 수취인이_조회하면_RECEIVED와_지급인_마스킹_이름() throws Exception {
+        Long transferId = completedTransfer();
+
+        mockMvc.perform(get(TRANSFERS + "/" + transferId).with(user(fixture.principal(receiver))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.direction").value("RECEIVED"))
+                .andExpect(jsonPath("$.counterpartyName").value("김*야"));
+    }
+
+    @Test
+    void 미인증_상세조회는_401() throws Exception {
+        mockMvc.perform(get(TRANSFERS + "/1"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 제3자나_없는_거래를_조회하면_404_TRANSACTION_NOT_FOUND() throws Exception {
+        Long transferId = completedTransfer();
+        User stranger = fixture.signup("이남남");
+
+        mockMvc.perform(get(TRANSFERS + "/" + transferId).with(user(fixture.principal(stranger))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRANSACTION_NOT_FOUND"));
+        mockMvc.perform(get(TRANSFERS + "/" + (transferId + 1_000_000)).with(user(fixture.principal(sender))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 본인의_충전_거래_id로_조회하면_404() throws Exception {
+        Transaction charge = transactionRepository.save(
+                Transaction.createCharge(fixture.wallet(sender).getId(), null, BigDecimal.ONE, "충전"));
+
+        mockMvc.perform(get(TRANSFERS + "/" + charge.getId()).with(user(fixture.principal(sender))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRANSACTION_NOT_FOUND"));
+    }
+
     // ===== 수취인 확인 =====
 
     @Test
@@ -414,6 +468,12 @@ class TransferControllerIntegrationTest {
                 .with(user(fixture.principal(user)))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json(new ReceiverLookupRequest(email))));
+    }
+
+    private Long completedTransfer() throws Exception {
+        return transferId(transfer(sender, newKey(), request(receiver.getEmail(), 10_000, null, TransferTestFixture.PIN))
+                .andExpect(status().isCreated())
+                .andReturn());
     }
 
     private void recordTodayTransfer(User user, long amount) {

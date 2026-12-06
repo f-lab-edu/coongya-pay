@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.flab.coongyapay.transfer.mapper.TransferMapper">
+
+    <!-- 지급인 = DEBIT 원장의 지갑 소유자, 수취인 = CREDIT 원장의 지갑 소유자. 당사자가 아니면 결과 없음(404). -->
+    <select id="findDetailByIdAndUserId" resultType="com.flab.coongyapay.transfer.mapper.dto.TransferDetailDto">
+        SELECT t.id          AS transfer_id,
+               t.status,
+               t.amount,
+               t.remark,
+               t.completed_at,
+               su.id         AS sender_user_id,
+               su.name       AS sender_name,
+               ru.id         AS receiver_user_id,
+               ru.name       AS receiver_name
+        FROM transaction t
+        JOIN transaction_entry de ON de.transaction_id = t.id AND de.entry_type = 'DEBIT'
+        JOIN wallet sw ON sw.id = de.wallet_id
+        JOIN user su ON su.id = sw.user_id
+        JOIN transaction_entry ce ON ce.transaction_id = t.id AND ce.entry_type = 'CREDIT'
+        JOIN wallet rw ON rw.id = ce.wallet_id
+        JOIN user ru ON ru.id = rw.user_id
+        WHERE t.id = #{id}
+          AND t.transaction_type = 'TRANSFER'
+          AND (sw.user_id = #{userId} OR rw.user_id = #{userId})
+    </select>
+
+</mapper>
