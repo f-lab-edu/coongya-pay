@@ -4,6 +4,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 
+import java.util.Locale;
 import java.util.Optional;
 
 @Getter
@@ -42,15 +43,25 @@ public enum ErrorCode {
 
     //Charge
     INVALID_IDEMPOTENCY_KEY("INVALID_IDEMPOTENCY_KEY", HttpStatus.BAD_REQUEST, "멱등키가 없거나 형식이 올바르지 않습니다."),
-    IDEMPOTENCY_KEY_PROCESSING("IDEMPOTENCY_KEY_PROCESSING", HttpStatus.CONFLICT, "이전 요청이 처리 중입니다. 잠시 후 상태를 조회해주세요."),
+    IDEMPOTENCY_KEY_PROCESSING("IDEMPOTENCY_KEY_PROCESSING", HttpStatus.CONFLICT, "이전 요청이 처리 중입니다. 잠시 후 다시 시도해주세요."),
     IDEMPOTENCY_KEY_CONFLICT("IDEMPOTENCY_KEY_CONFLICT", HttpStatus.UNPROCESSABLE_CONTENT, "동일한 멱등키로 다른 요청은 처리할 수 없습니다."),
     INVALID_CHARGE_AMOUNT("INVALID_CHARGE_AMOUNT", HttpStatus.BAD_REQUEST, "충전 금액은 1원 이상 2,000,000원 이하여야 합니다."),
     INVALID_REMARK_LENGTH("INVALID_REMARK_LENGTH", HttpStatus.BAD_REQUEST, "거래 적요는 최소 1자, 최대 7자까지 입력할 수 있습니다."),
-    INVALID_TRANSFER_PIN("INVALID_TRANSFER_PIN", HttpStatus.UNAUTHORIZED, "송금 비밀번호를 확인해주세요."),
+    INVALID_TRANSFER_PIN("INVALID_TRANSFER_PIN", HttpStatus.UNAUTHORIZED, "송금 비밀번호를 확인해주세요. (%d/5회 오류)"),
     TRANSFER_PIN_LOCKED("TRANSFER_PIN_LOCKED", HttpStatus.LOCKED, "송금 비밀번호 5회 오류로 잠겼습니다."),
     INVALID_SENDER_ACCOUNT("INVALID_SENDER_ACCOUNT", HttpStatus.BAD_REQUEST, "출금 계좌가 존재하지 않거나 거래할 수 없는 상태입니다."),
     BANK_MAINTENANCE("BANK_MAINTENANCE", HttpStatus.BAD_REQUEST, "은행 점검 시간(00:00~00:30)에는 송금할 수 없습니다."),
     WALLET_BALANCE_LIMIT_EXCEEDED("WALLET_BALANCE_LIMIT_EXCEEDED", HttpStatus.BAD_REQUEST, "페이머니 보유 한도(2,000,000원)를 초과할 수 없습니다."),
+
+    //Transfer
+    INVALID_TRANSFER_AMOUNT("INVALID_TRANSFER_AMOUNT", HttpStatus.BAD_REQUEST, "이체 금액은 1원 이상 2,000,000원 이하의 정수여야 합니다."),
+    SAME_ACCOUNT_TRANSFER("SAME_ACCOUNT_TRANSFER", HttpStatus.BAD_REQUEST, "출금 계좌와 입금 계좌가 동일합니다."),
+    RECEIVER_NOT_FOUND("RECEIVER_NOT_FOUND", HttpStatus.NOT_FOUND, "수취인을 찾을 수 없습니다."),
+    INSUFFICIENT_BALANCE("INSUFFICIENT_BALANCE", HttpStatus.BAD_REQUEST, "출금할 수 있는 돈이 %,d원이에요."),
+    DAILY_TRANSFER_LIMIT_EXCEEDED("DAILY_TRANSFER_LIMIT_EXCEEDED", HttpStatus.BAD_REQUEST, "일일 이체 한도 금액은 10,000,000원입니다."),
+    RECEIVER_WALLET_BALANCE_LIMIT_EXCEEDED("RECEIVER_WALLET_BALANCE_LIMIT_EXCEEDED", HttpStatus.BAD_REQUEST, "수취인이 받을 수 있는 페이머니 한도를 초과하여 송금할 수 없습니다."),
+    FDS_BLOCKED("FDS_BLOCKED", HttpStatus.BAD_REQUEST, "이상거래가 탐지되어 송금이 차단되었습니다."),
+    TRANSFER_TEMPORARILY_UNAVAILABLE("TRANSFER_TEMPORARILY_UNAVAILABLE", HttpStatus.SERVICE_UNAVAILABLE, "송금 요청이 많아 처리하지 못했습니다. 잠시 후 다시 시도해주세요."),
 
     //Transaction
     TRANSACTION_NOT_FOUND("TRANSACTION_NOT_FOUND", HttpStatus.NOT_FOUND, "거래를 찾을 수 없습니다."),
@@ -61,6 +72,14 @@ public enum ErrorCode {
     private final String code;
     private final HttpStatus httpStatus;
     private final String message;
+
+    // 메시지가 String.format 템플릿인 코드(예: 잔액, PIN 오류 횟수)는 인자로 값을 채운다.
+    public String formatMessage(Object... args) {
+        if (args == null || args.length == 0) {
+            return message;
+        }
+        return String.format(Locale.KOREA, message, args);
+    }
 
     public static Optional<ErrorCode> of(String code) {
         for (ErrorCode errorCode : ErrorCode.values()) {

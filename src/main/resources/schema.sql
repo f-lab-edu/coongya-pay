@@ -112,6 +112,7 @@ CREATE TABLE IF NOT EXISTS `transaction` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uk_compensation_parent` (`parent_transaction_id`),
     INDEX `idx_tx_wallet_id` (`wallet_id`),
+    INDEX `idx_tx_wallet_type_created` (`wallet_id`, `transaction_type`, `created_at`),
     INDEX `idx_tx_claim` (`status`, `next_retry_at`),
     INDEX `idx_tx_completed_at` (`completed_at`)
 ) ENGINE = InnoDB

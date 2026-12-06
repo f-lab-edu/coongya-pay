@@ -52,6 +52,25 @@
         </if>
     </select>
 
+    <!-- COMPLETED TRANSFER ↔ 원장 정확히 2건: 지급인 지갑 DEBIT 1건 + 다른 지갑 CREDIT 1건, 둘 다 거래 금액 -->
+    <select id="countCompletedTransfersWithoutBalancedEntries" resultType="int">
+        SELECT COUNT(*)
+        FROM transaction t
+        WHERE t.transaction_type = 'TRANSFER'
+          AND t.status = 'COMPLETED'
+          AND ((SELECT COUNT(*) FROM transaction_entry te
+                WHERE te.transaction_id = t.id) &lt;&gt; 2
+            OR (SELECT COUNT(*) FROM transaction_entry te
+                WHERE te.transaction_id = t.id AND te.entry_type = 'DEBIT'
+                  AND te.wallet_id = t.wallet_id AND te.amount = t.amount) &lt;&gt; 1
+            OR (SELECT COUNT(*) FROM transaction_entry te
+                WHERE te.transaction_id = t.id AND te.entry_type = 'CREDIT'
+                  AND te.wallet_id &lt;&gt; t.wallet_id AND te.amount = t.amount) &lt;&gt; 1)
+        <if test="minutes != null">
+            AND t.completed_at >= DATE_SUB(NOW(), INTERVAL #{minutes} MINUTE)
+        </if>
+    </select>
+
     <select id="countNonTerminalOlderThanMinutes" resultType="int">
         SELECT COUNT(*)
         FROM transaction

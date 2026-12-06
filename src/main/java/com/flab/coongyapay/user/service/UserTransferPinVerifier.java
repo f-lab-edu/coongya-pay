@@ -41,7 +41,7 @@ public class UserTransferPinVerifier {
                 throw new BusinessException(ErrorCode.TRANSFER_PIN_LOCKED);
             }
 
-            throw new BusinessException(ErrorCode.INVALID_TRANSFER_PIN);
+            throw new BusinessException(ErrorCode.INVALID_TRANSFER_PIN, incremented.getFailedTransferPinCount());
         }
 
         UserTransferPin reset = userTransferPin.resetFailedTransferPinCount();

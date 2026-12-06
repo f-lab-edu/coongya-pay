@@ -23,6 +23,23 @@
         VALUES (#{walletId}, #{accountId}, #{transactionType}, #{parentTransactionId}, #{amount}, #{status}, #{remark}, #{failureReason}, NOW(), #{completedAt})
     </insert>
 
+    <!-- 송금은 생성 즉시 종료(COMPLETED): 워커 대상이 아니므로 next_retry_at은 NULL, 완료 시각은 created_at과 같은 DB 시계로 기록. -->
+    <insert id="insertCompletedTransfer" parameterType="com.flab.coongyapay.transaction.mapper.dto.TransactionDto"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO transaction (wallet_id, transaction_type, amount, status, remark, next_retry_at, completed_at)
+        VALUES (#{walletId}, 'TRANSFER', #{amount}, 'COMPLETED', #{remark}, NULL, NOW())
+    </insert>
+
+    <!-- 하루 경계는 DB 세션 타임존(+09:00) 기준 CURDATE(). -->
+    <select id="sumTodayTransferAmountByWalletId" resultType="java.math.BigDecimal">
+        SELECT COALESCE(SUM(amount), 0)
+        FROM transaction
+        WHERE wallet_id = #{walletId}
+          AND transaction_type = 'TRANSFER'
+          AND status = 'COMPLETED'
+          AND created_at &gt;= CURDATE()
+    </select>
+
     <select id="sumInFlightChargeByWalletId" resultType="java.math.BigDecimal">
         SELECT COALESCE(SUM(amount), 0)
         FROM transaction

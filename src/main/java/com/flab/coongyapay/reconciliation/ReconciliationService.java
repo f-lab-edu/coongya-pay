@@ -49,9 +49,10 @@ public class ReconciliationService {
         int balanceMismatch = reconciliationMapper.countBalanceMismatches(minutes);
         int versionViolation = reconciliationMapper.countVersionIntegrityViolations(minutes);
         int creditViolation = reconciliationMapper.countCompletedChargesWithoutSingleCredit(minutes);
-        if (balanceMismatch > 0 || versionViolation > 0 || creditViolation > 0) {
-            log.error("Reconciliation INVARIANT VIOLATION: name={}, balanceMismatch={}, versionViolation={}, completedChargeCreditViolation={}",
-                    name, balanceMismatch, versionViolation, creditViolation);
+        int transferEntryViolation = reconciliationMapper.countCompletedTransfersWithoutBalancedEntries(minutes);
+        if (balanceMismatch > 0 || versionViolation > 0 || creditViolation > 0 || transferEntryViolation > 0) {
+            log.error("Reconciliation INVARIANT VIOLATION: name={}, balanceMismatch={}, versionViolation={}, completedChargeCreditViolation={}, completedTransferEntryViolation={}",
+                    name, balanceMismatch, versionViolation, creditViolation, transferEntryViolation);
         }
     }
 

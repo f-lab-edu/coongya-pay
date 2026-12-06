@@ -33,7 +33,6 @@ import java.math.BigDecimal;
 public class ChargeService {
     private static final String DELIMITER = "|";
     private static final String ENDPOINT = "POST /api/v1/charges";
-    private static final int MAX_REMARK_LENGTH = 7;
 
     private final IdempotencyService idempotencyService;
     private final BankMaintenancePolicy bankMaintenancePolicy;
@@ -96,7 +95,7 @@ public class ChargeService {
         // 5. 충전 접수 커밋
         ChargeResult result;
         try {
-            String remark = resolveRemark(request.getRemark(), userName);
+            String remark = Transaction.resolveRemark(request.getRemark(), userName);
             result = chargeTransaction.commitReceipt(userId, ENDPOINT, idempotencyKey, bankAccount.getId(), request.getAmount(), remark, claimed.getLeaseToken());
         } catch (BusinessException e) {
             cacheFailure(userId, idempotencyKey, claimed.getLeaseToken(), e);
@@ -127,9 +126,8 @@ public class ChargeService {
     }
 
     private void cacheFailure(Long userId, String idempotencyKey, Long leaseToken, BusinessException e) {
-        ErrorCode errorCode = e.getErrorCode();
-        String body = serialize(ErrorResponse.of(errorCode));
-        idempotencyService.complete(userId, ENDPOINT, idempotencyKey, errorCode.getHttpStatus().value(), body, leaseToken);
+        String body = serialize(ErrorResponse.from(e));
+        idempotencyService.complete(userId, ENDPOINT, idempotencyKey, e.getErrorCode().getHttpStatus().value(), body, leaseToken);
     }
 
     private String serialize(ErrorResponse response) {
@@ -138,13 +136,5 @@ public class ChargeService {
         } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    private String resolveRemark(String remark, String userName) {
-        if (remark == null || remark.isBlank()) {
-            return userName.substring(0, Math.min(userName.length(), MAX_REMARK_LENGTH));
-        }
-
-        return remark;
     }
 }

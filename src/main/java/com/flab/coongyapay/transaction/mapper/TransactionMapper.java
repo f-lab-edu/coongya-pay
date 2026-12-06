@@ -16,6 +16,10 @@ public interface TransactionMapper {
 
     Optional<TransactionDto> findById(@Param("id") Long id);
 
+    void insertCompletedTransfer(TransactionDto dto);
+
+    BigDecimal sumTodayTransferAmountByWalletId(@Param("walletId") Long walletId);
+
     BigDecimal sumInFlightChargeByWalletId(@Param("walletId") Long walletId);
 
     Optional<TransactionDto> findChargeByIdAndUserId(@Param("id") Long id, @Param("userId") Long userId);

@@ -13,4 +13,8 @@ public final class ErrorResponse {
     public static ErrorResponse of(ErrorCode errorCode) {
         return new ErrorResponse(errorCode.getCode(), errorCode.getMessage());
     }
+
+    public static ErrorResponse from(BusinessException exception) {
+        return new ErrorResponse(exception.getErrorCode().getCode(), exception.getMessage());
+    }
 }

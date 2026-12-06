@@ -165,6 +165,54 @@ class TransactionMapperTest {
         Assertions.assertThat(transactionMapper.isWithinFreshness(dto.getId(), 30)).isFalse();
     }
 
+    @Test
+    void insertCompletedTransfer_완료시각은_DB가_기록하고_재시도시각은_NULL() {
+        TransactionDto dto = transferDto(1L, BigDecimal.valueOf(50_000));
+        transactionMapper.insertCompletedTransfer(dto);
+
+        TransactionDto saved = transactionMapper.findById(dto.getId()).orElseThrow();
+        Assertions.assertThat(saved.getTransactionType()).isEqualTo(TransactionType.TRANSFER.name());
+        Assertions.assertThat(saved.getStatus()).isEqualTo(TransactionStatus.COMPLETED.name());
+        Assertions.assertThat(saved.getCompletedAt()).isNotNull();
+        Assertions.assertThat(jdbcTemplate.queryForObject(
+                "select next_retry_at from transaction where id = ?", LocalDateTime.class, dto.getId())).isNull();
+    }
+
+    @Test
+    void sumTodayTransferAmountByWalletId_오늘_완료된_송금만_합산() {
+        Long walletId = uniqueWalletId();
+        transactionMapper.insertCompletedTransfer(transferDto(walletId, BigDecimal.valueOf(10_000)));
+        transactionMapper.insertCompletedTransfer(transferDto(walletId, BigDecimal.valueOf(20_000)));
+
+        // 어제 23:59:59 송금은 제외 (하루 경계는 DB 세션 타임존 기준 CURDATE())
+        TransactionDto yesterday = transferDto(walletId, BigDecimal.valueOf(400_000));
+        transactionMapper.insertCompletedTransfer(yesterday);
+        jdbcTemplate.update("update transaction set created_at = DATE_SUB(CURDATE(), INTERVAL 1 SECOND) where id = ?", yesterday.getId());
+
+        // 같은 지갑의 충전은 제외
+        TransactionDto charge = getDto();
+        charge.setWalletId(walletId);
+        charge.setAmount(BigDecimal.valueOf(800_000));
+        transactionMapper.insert(charge);
+
+        Assertions.assertThat(transactionMapper.sumTodayTransferAmountByWalletId(walletId))
+                .isEqualByComparingTo(BigDecimal.valueOf(30_000));
+    }
+
+    @Test
+    void sumTodayTransferAmountByWalletId_송금_없으면_0() {
+        Assertions.assertThat(transactionMapper.sumTodayTransferAmountByWalletId(uniqueWalletId()))
+                .isEqualByComparingTo(BigDecimal.ZERO);
+    }
+
+    private static TransactionDto transferDto(Long walletId, BigDecimal amount) {
+        return new TransactionDto(null, walletId, null, TransactionType.TRANSFER.name(), null, amount, TransactionStatus.COMPLETED.name(), "쿵야", null, null, null);
+    }
+
+    private static Long uniqueWalletId() {
+        return System.nanoTime() % 1_000_000_000L;
+    }
+
     private static TransactionDto getDto() {
         return new TransactionDto(null, 1L, 1L, TransactionType.CHARGE.toString(), null, BigDecimal.ONE, TransactionStatus.CREATED.toString(), "김쿵야", null, null, null);
     }
